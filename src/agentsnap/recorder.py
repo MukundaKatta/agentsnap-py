@@ -15,9 +15,8 @@ import hashlib
 import inspect
 import json
 import platform
-import sys
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar, Union
+from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
 T = TypeVar("T")
 
@@ -53,30 +52,31 @@ def record(
     if not callable(fn):
         raise TypeError("record: fn must be callable")
     if asyncio.iscoroutinefunction(fn):
-        raise TypeError(
-            "record: fn is async; use arecord(fn) for async agents."
-        )
+        raise TypeError("record: fn is async; use arecord(fn) for async agents.")
     recorder = _Recorder(capture_results=capture_results)
     token = _recorder_var.set(recorder)
     output: Any = None
     error: Optional[Dict[str, str]] = None
     try:
+        # Any exception raised by the agent or its tools (including TypeError)
+        # is a recorded trace error, not a programming error.
         output = fn()
-        if inspect.isawaitable(output):
-            # Defensive: caller wrapped the async fn somehow (e.g. partial).
-            # Re-raise outside the trap so the test/user sees it.
-            raise TypeError(
-                "record: fn returned an awaitable; use arecord(fn) for async agents."
-            )
-    except TypeError:
-        # Awaitable-result mismatch is a programming error, not a tool error.
-        _recorder_var.reset(token)
-        raise
     except Exception as exc:
         error = _serialize_error(exc)
     finally:
         if _recorder_var.get() is recorder:
             _recorder_var.reset(token)
+
+    # The awaitable-mismatch guard runs only on a successful result, so a
+    # TypeError raised *inside* fn() can never be mistaken for it.
+    if error is None and inspect.isawaitable(output):
+        # Defensive: caller passed an async fn (or a partial wrapping one).
+        # Surface it as a programming error so the test/user sees it.
+        if inspect.iscoroutine(output):
+            output.close()
+        raise TypeError(
+            "record: fn returned an awaitable; use arecord(fn) for async agents."
+        )
 
     return _build_trace(
         recorder=recorder,

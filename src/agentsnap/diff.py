@@ -56,9 +56,7 @@ def diff(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> DiffResult:
     base_tool_errors = any(t.get("error") for t in base_tools)
     cur_tool_errors = any(t.get("error") for t in cur_tools)
     if not base_tool_errors and cur_tool_errors:
-        i = next(
-            (idx for idx, t in enumerate(cur_tools) if t.get("error")), -1
-        )
+        i = next((idx for idx, t in enumerate(cur_tools) if t.get("error")), -1)
         return DiffResult(
             status="REGRESSION",
             changes=[
@@ -77,18 +75,14 @@ def diff(baseline: Mapping[str, Any], current: Mapping[str, Any]) -> DiffResult:
     if not _same_multiset(base_names, cur_names):
         return DiffResult(
             status="TOOLS_CHANGED",
-            changes=[
-                Change(path="tools[].name", from_=base_names, to=cur_names)
-            ],
+            changes=[Change(path="tools[].name", from_=base_names, to=cur_names)],
         )
 
     # Same multiset, different order -> TOOLS_REORDERED.
     if base_names != cur_names:
         return DiffResult(
             status="TOOLS_REORDERED",
-            changes=[
-                Change(path="tools[].order", from_=base_names, to=cur_names)
-            ],
+            changes=[Change(path="tools[].order", from_=base_names, to=cur_names)],
         )
 
     # Same names + order. Check args, then result_hash.

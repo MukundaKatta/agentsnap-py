@@ -65,9 +65,7 @@ def format_diff(result: DiffResult, path: Optional[str] = None) -> str:
         lines.append("")
 
     if result.status != "PASSED":
-        lines.append(
-            _c(_DIM, "  Regenerate with: AGENTSNAP_UPDATE=1 <test command>")
-        )
+        lines.append(_c(_DIM, "  Regenerate with: AGENTSNAP_UPDATE=1 <test command>"))
 
     return "\n".join(lines)
 

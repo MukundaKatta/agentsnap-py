@@ -66,6 +66,31 @@ def test_trace_tool_records_tool_error_then_reraises():
     assert trace["tools"][0]["error"] == {"name": "ValueError", "message": "bad arg"}
 
 
+def test_trace_tool_records_tool_type_error_without_escaping():
+    # Regression: a tool raising TypeError must be captured as a trace error,
+    # not propagated out of record() (which mistook it for the async-misuse guard).
+    def bad_tool(_):
+        raise TypeError("tool got wrong type")
+
+    bad = trace_tool("bad", bad_tool)
+
+    trace = record(lambda: bad(1))
+    assert trace["error"] == {"name": "TypeError", "message": "tool got wrong type"}
+    assert trace["tools"][0]["error"] == {
+        "name": "TypeError",
+        "message": "tool got wrong type",
+    }
+    assert trace["output"] is None
+
+
+def test_record_rejects_fn_returning_coroutine():
+    async def coro():
+        return 1
+
+    with pytest.raises(TypeError):
+        record(lambda: coro())
+
+
 def test_record_input_and_model_passthrough():
     trace = record(lambda: "ok", input="hello", model="claude-sonnet-4-6")
     assert trace["input"] == "hello"
